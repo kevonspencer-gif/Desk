@@ -450,13 +450,20 @@ async function loadAll(){
       sb.from('events').select('*').order('event_date',{ascending:true}),
       sb.from('chat_log').select('*').order('created_at',{ascending:true}).limit(80)
     ]);
-    if(i.error||e.error||c.error){throw (i.error||e.error||c.error);}
+    const err=i.error||e.error||c.error;
+    if(err){
+      console.error('Supabase load error:',JSON.stringify(err,null,2));
+      const which=i.error?'items':e.error?'events':'chat_log';
+      setSync('err','sync error: '+which+' — '+(err.message||err.code||'unknown'));
+      alert('Sync error on "'+which+'" table:\n\n'+(err.message||'')+'\n'+(err.hint||'')+'\n(code: '+(err.code||'?')+')');
+      return;
+    }
     ITEMS=i.data||[]; EVENTS=e.data||[]; CHAT=c.data||[];
     setSync('ok','synced');
     renderAll();
   }catch(err){
-    console.error(err);
-    setSync('err','sync error');
+    console.error('Load exception:',err);
+    setSync('err','sync error: '+(err&&err.message?err.message:'network'));
   }
 }
 async function addItem(it){
@@ -523,7 +530,7 @@ Rules:
     const res=await fetch("https://api.anthropic.com/v1/messages",{
       method:"POST",
       headers:{"Content-Type":"application/json","x-api-key":api,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
-      body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:1500,system:sys,messages:[{role:"user",content}]})
+      body:JSON.stringify({model:"claude-haiku-4-5",max_tokens:1500,system:sys,messages:[{role:"user",content}]})
     });
     const data=await res.json();
     if(data.error){return {reply:"API error: "+data.error.message,items:[],events:[]};}
